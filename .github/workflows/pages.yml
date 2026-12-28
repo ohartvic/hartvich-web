@@ -6,15 +6,18 @@ on:
         description: "Značka vydání (prázdné pole znovu nasadí první ověřený balíček)"
         type: string
         required: false
-  release:
-    types: [published]
+  repository_dispatch:
+    types: [archiv-pripraven]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pages.yml']
 permissions: {}
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository_id == '1514821901' && github.event.repository.private == false && (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    if: github.repository_id == '1514821901' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -22,8 +25,9 @@ jobs:
       - name: Výběr verze
         id: source
         env:
-          VERSION: ${{ github.event.release.tag_name || inputs.version }}
+          VERSION: ${{ github.event.client_payload.version || inputs.version }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch && -z "$VERSION" ]]; then exit 1; fi
           if [[ -z "$VERSION" ]]; then
             echo "first=yes" >> "$GITHUB_OUTPUT"
           elif [[ ! "$VERSION" =~ ^archiv-[0-9]+-[0-9]+$ ]]; then
@@ -42,7 +46,7 @@ jobs:
       - name: Stažení šifrovaného vydání
         if: steps.source.outputs.first != 'yes'
         env:
-          VERSION: ${{ github.event.release.tag_name || inputs.version }}
+          VERSION: ${{ github.event.client_payload.version || inputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern site.tar --pattern site.sha256
@@ -67,9 +71,11 @@ jobs:
           assert required <= {p.name for p in root.iterdir()} and len(list(root.iterdir())) > len(required)
           PY
       - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'push'
         with:
           path: _pages
   deploy:
+    if: github.event_name != 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -81,3 +87,50 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deploy
+  retention:
+    needs: deploy
+    if: github.event_name == 'repository_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Ponechat dvě poslední úspěšná automatická vydání
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.client_payload.version }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+
+          repo = 'repos/ohartvic/hartvich-web'
+          version = os.environ['VERSION']
+          pending = 'Šifrovaný výstup rodinného portálu. [automaticky-v1]'
+          done = pending + ' [nasazeno]'
+
+          def api(path, *args):
+              return json.loads(subprocess.check_output(['gh', 'api', repo + path, *args]) or b'null')
+
+          def managed(r, state):
+              return (re.fullmatch(r'archiv-[0-9]+-[0-9]+', r['tag_name'])
+                      and not r['draft'] and not r['prerelease'] and not r.get('immutable')
+                      and (r['body'] or '').strip() == state
+                      and sorted(a['name'] for a in r['assets']) == ['site.sha256', 'site.tar'])
+
+          assert re.fullmatch(r'archiv-[0-9]+-[0-9]+', version)
+          target = api('')
+          assert target['id'] == 1514821901 and target['visibility'] == 'public' and target['default_branch'] == 'main'
+          current = api('/releases/tags/' + version)
+          if managed(current, pending):
+              current = api('/releases/' + str(current['id']), '-X', 'PATCH', '-f', 'body=' + done)
+          if not managed(current, done):
+              raise SystemExit('Toto vydání nelze automaticky spravovat.')
+          releases = api('/releases?per_page=100', '--paginate', '--slurp')
+          previous = [r for page in releases for r in page if managed(r, done)
+                      and r['id'] < current['id'] and r['author']['id'] == current['author']['id']]
+          for old in sorted(previous, key=lambda x:x['id'], reverse=True)[1:]:
+              url = '/releases/' + str(old['id'])
+              fresh = api(url)
+              if managed(fresh, done) and fresh['tag_name'] == old['tag_name'] and fresh['updated_at'] == old['updated_at']:
+                  api(url, '-X', 'DELETE')
+                  print('Odstraněno starší vydání', old['tag_name'])
+          PY
