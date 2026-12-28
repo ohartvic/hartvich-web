@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:#163f34;background:#faf7ed;font:16px/1.55 system-ui,sans-serif}
+#gate{display:grid;grid-template-columns:minmax(440px,44%) 1fr;min-height:100dvh}
+section{padding:clamp(28px,5vw,84px);display:flex;flex-direction:column;justify-content:space-between;gap:46px}
+aside{background:linear-gradient(90deg,#faf7ed,transparent 23%),url(krajina.webp) center/cover}
+.brand{display:flex;align-items:center;gap:12px;font:26px Georgia,serif}
+form{max-width:430px}
+small{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#855522;font-weight:650}
+h1{font:normal clamp(40px,4.4vw,76px)/1.08 Georgia,serif;margin:14px 0;letter-spacing:-.04em}
+p,footer{color:#536259}
+footer{font-size:14px}
+label{display:block;font-weight:600;margin:32px 0 7px}
+.field{display:flex;background:#fffdf7;border:1px solid #acae98;border-radius:6px;overflow:hidden}
+input,button{font:inherit;color:inherit;background:none;border:0;padding:13px}
+input{width:100%;min-width:0}
+button{cursor:pointer;font-weight:600}
+button:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #b37834;outline-offset:-3px}
+#enter,nav{background:#163f34;color:#fffdf7;display:flex;align-items:center;justify-content:space-between}
+#enter{width:100%;border-radius:6px;margin-top:16px;padding:12px 20px}
+#enter span{font-size:22px}
+#message{min-height:26px;margin-top:10px;color:#863e20}
+#inside{height:100dvh;display:flex;flex-direction:column}
+nav{padding:0 3vw;font-size:14px}
+#views{flex:1;min-height:0}
+iframe{display:block;width:100%;height:100%;border:0}
+@media(max-width:780px){
+#gate{display:flex;flex-direction:column-reverse}
+aside{min-height:25dvh;background-image:linear-gradient(0deg,#faf7ed,transparent 48%),url(krajina.webp);background-position:50% 63%}
+section{flex:1;gap:24px;padding:18px 7vw 28px}
+form{max-width:none}
+}

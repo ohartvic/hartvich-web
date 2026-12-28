@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; frame-src 'self' about:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Hartvichovi · Rodinný archiv</title>
+<link rel="stylesheet" href="style.css">
+<script src="open.js" defer></script>
+</head>
+<body>
+<main id="gate">
+<section>
+<div class="brand"><svg width="37" height="44" viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M21 2Q2 12 4 25Q4 36 21 38Q38 36 38 25Q40 12 21 2Z M21 8V40M21 19L13 12M21 19L29 12M21 26L9 17M21 26L33 17M21 33L8 24M21 33L34 24M13 44L21 38L29 44M21 38V45"/></svg>Hartvichovi</div>
+<form>
+<small>Soukromá sbírka</small>
+<h1>Rodinný archiv</h1>
+<p>Pro vstup do rodokmenu, matrik a badatelského deníku zadejte rodinné heslo.</p>
+<label for="pass">Heslo</label>
+<div class="field"><input id="pass" type="password" autocomplete="current-password" required><button type="button" id="show">Ukázat</button></div>
+<button id="enter">Odemknout archiv <span aria-hidden="true">→</span></button>
+<div role="status" id="message"></div>
+<noscript>Pro odemčení povolte JavaScript.</noscript>
+</form>
+<footer>Obsah se dešifruje ve vašem prohlížeči.</footer>
+</section>
+<aside aria-hidden="true"></aside>
+</main>
+<div id="inside" hidden>
+<nav><button id="back" hidden>← Portál</button><span id="status" role="status"></span><button id="lock">Zamknout</button></nav>
+<div id="views"></div>
+</div>
+</body></html>
