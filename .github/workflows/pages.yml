@@ -1,0 +1,83 @@
+name: Zveřejnit šifrovaný archiv
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Značka vydání (prázdné pole znovu nasadí první ověřený balíček)"
+        type: string
+        required: false
+  release:
+    types: [published]
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository_id == '1514821901' && github.event.repository.private == false && (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Výběr verze
+        id: source
+        env:
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
+        run: |
+          if [[ -z "$VERSION" ]]; then
+            echo "first=yes" >> "$GITHUB_OUTPUT"
+          elif [[ ! "$VERSION" =~ ^archiv-[0-9]+-[0-9]+$ ]]; then
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        if: steps.source.outputs.first == 'yes'
+        with:
+          ref: gh-pages
+          persist-credentials: false
+      - name: Rozbalení prvního vydání
+        if: steps.source.outputs.first == 'yes'
+        run: |
+          cat balik/??.bin > site.tar
+          echo '1b6008c800f071ccec8e991fa8f8824ff6e2af7816b15b2b4800ec265fe9cd30  site.tar' | sha256sum --check
+      - name: Stažení šifrovaného vydání
+        if: steps.source.outputs.first != 'yes'
+        env:
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern site.tar --pattern site.sha256
+          [[ "$(cat site.sha256)" == "$(sha256sum site.tar)" ]]
+      - name: Kontrola obsahu
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import tarfile, re
+          root = Path('_pages')
+          root.mkdir()
+          required = {'index.html','open.js','style.css','krajina.webp','index.bin','salt.bin'}
+          with tarfile.open('site.tar',mode='r:') as archive:
+              for item in archive:
+                  if item.isdir() and item.name == '.':
+                      continue
+                  name = item.name.removeprefix('./')
+                  if not item.isfile() or not (name in required or re.fullmatch('[a-f0-9]{40}[.]bin',name)):
+                      raise ValueError('Nepovolená položka')
+                  with (root/name).open('xb') as dest:
+                      dest.write(archive.extractfile(item).read())
+          assert required <= {p.name for p in root.iterdir()} and len(list(root.iterdir())) > len(required)
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _pages
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
